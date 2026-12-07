@@ -7,7 +7,7 @@ const rooms = [
   { key: 'guest', name: '次卧', file: 'guest-continuous-v2.webp', projection: 'sphere', yaw: -45, pitch: -14, exits: [[1, 152.92]] },
   { key: 'kitchen', name: '厨房', file: 'kitchen-continuous-v2.webp', projection: 'sphere', yaw: 18, pitch: -20, exits: [[1, 167.51]] },
   { key: 'bath', name: '卫生间', file: 'bath-continuous-v2.webp', projection: 'sphere', yaw: -19, pitch: -28, exits: [[1, -39.06]] },
-  { key: 'balcony', name: '阳台', file: 'balcony.jpg', yaw: 180, exits: [[2, 46.9]] }
+  { key: 'balcony', name: '阳台', file: 'balcony-continuous-v2.webp', projection: 'sphere', yaw: -133.1, pitch: -12, exits: [[2, 46.9]] }
 ];
 
 const stage = document.querySelector('#stage');
@@ -259,14 +259,14 @@ function loadImage(file) {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = reject;
-    image.src = file + '?v=rooms-continuous4';
+    image.src = file + '?v=rooms-continuous5';
   });
   imageCache.set(file, request);
   request.catch(() => imageCache.delete(file));
   return request;
 }
 
-async function enter(index) {
+async function enter(index, from = -1) {
   const ticket = ++loadTicket;
   const room = rooms[index];
   statusBox.hidden = false;
@@ -278,8 +278,10 @@ async function enter(index) {
     renderer.setImage(image, room.projection === 'sphere');
     activeImage = image;
     currentRoom = index;
-    yaw = room.yaw;
-    pitch = room.pitch || 0;
+    const backDoor = room.exits.find(([target]) => target === from);
+    const balconyArrival = backDoor && (room.key === 'balcony' || rooms[from].key === 'balcony');
+    yaw = balconyArrival ? backDoor[1] + 180 : room.yaw;
+    pitch = balconyArrival ? -12 : room.pitch || 0;
     fieldOfView = 78;
     pointers.clear();
     document.querySelector('h1').textContent = room.name;
@@ -289,7 +291,7 @@ async function enter(index) {
       button.textContent = '↑ ' + rooms[target].name;
       button.setAttribute('aria-label', '前往' + rooms[target].name);
       button.dataset.angle = angle;
-      button.onclick = () => enter(target);
+      button.onclick = () => enter(target, index);
       links.append(button);
     }
     [...navigation.children].forEach((button, i) => button.setAttribute('aria-current', String(index === i)));
