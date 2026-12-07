@@ -3,10 +3,10 @@
 const rooms = [
   { key: 'living', name: '客厅', file: 'living-continuous-v2.webp', projection: 'sphere', yaw: -78, pitch: -12, exits: [[1, 1.79], [2, 136]] },
   { key: 'dining', name: '餐厅', file: 'dining-continuous-v2.webp', projection: 'sphere', yaw: -68, pitch: -18, exits: [[0, -152.04], [3, 14.97], [4, -56.5], [5, 117.49]] },
-  { key: 'master', name: '主卧', file: 'master.jpg', yaw: 175, exits: [[0, -12.52], [6, -178.2]] },
+  { key: 'master', name: '主卧', file: 'master-continuous-v2.webp', projection: 'sphere', yaw: -91, pitch: -24, exits: [[0, -12.52], [6, -178.2]] },
   { key: 'guest', name: '次卧', file: 'guest-continuous-v2.webp', projection: 'sphere', yaw: -45, pitch: -14, exits: [[1, 152.92]] },
-  { key: 'kitchen', name: '厨房', file: 'kitchen.jpg', yaw: 10, exits: [[1, 167.51]] },
-  { key: 'bath', name: '卫生间', file: 'bath.jpg', yaw: 110, exits: [[1, -39.06]] },
+  { key: 'kitchen', name: '厨房', file: 'kitchen-continuous-v2.webp', projection: 'sphere', yaw: 18, pitch: -20, exits: [[1, 167.51]] },
+  { key: 'bath', name: '卫生间', file: 'bath-continuous-v2.webp', projection: 'sphere', yaw: -19, pitch: -28, exits: [[1, -39.06]] },
   { key: 'balcony', name: '阳台', file: 'balcony.jpg', yaw: 180, exits: [[2, 46.9]] }
 ];
 
@@ -259,7 +259,7 @@ function loadImage(file) {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = reject;
-    image.src = file + '?v=rooms-continuous3';
+    image.src = file + '?v=rooms-continuous4';
   });
   imageCache.set(file, request);
   request.catch(() => imageCache.delete(file));
