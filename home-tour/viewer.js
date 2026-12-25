@@ -1,13 +1,13 @@
 'use strict';
 
 const rooms = [
-  { key: 'living', name: '客厅', file: 'living-continuous-v2.webp', projection: 'sphere', yaw: -96, pitch: -17, exits: [[1, 1.79], [2, 136]] },
+  { key: 'living', name: '客厅', file: 'living-continuous-v2.webp', projection: 'sphere', yaw: -86, pitch: -17, exits: [[1, 1.79], [2, 136]] },
   { key: 'dining', name: '餐厅', file: 'dining-continuous-v2.webp', projection: 'sphere', yaw: -68, pitch: -18, exits: [[0, -152.04], [3, 14.97], [4, -56.5], [5, 117.49]] },
   { key: 'master', name: '主卧', file: 'master-continuous-v2.webp', projection: 'sphere', yaw: -91, pitch: -24, exits: [[0, -12.52], [6, -178.2]] },
   { key: 'guest', name: '次卧', file: 'guest-continuous-v2.webp', projection: 'sphere', yaw: -45, pitch: -14, exits: [[1, 152.92]] },
   { key: 'kitchen', name: '厨房', file: 'kitchen-continuous-v2.webp', projection: 'sphere', yaw: 18, pitch: -20, exits: [[1, 167.51]] },
   { key: 'bath', name: '卫生间', file: 'bath-continuous-v2.webp', projection: 'sphere', yaw: -19, pitch: -28, exits: [[1, -39.06]] },
-  { key: 'balcony', name: '阳台', file: 'balcony-continuous-v2.webp', projection: 'sphere', yaw: -133.1, pitch: -12, exits: [[2, 46.9]] }
+  { key: 'balcony', name: '阳台', file: 'balcony-continuous-v2.webp', projection: 'sphere', yaw: -114, pitch: -16, exits: [[2, 46.9]] }
 ];
 
 const stage = document.querySelector('#stage');
@@ -373,19 +373,20 @@ function pause(){
   keys.clear();stick=[0,0];joystick.firstElementChild.style.transform='';
 }
 function spin(to,tilt,seconds,then){
+  if(reduced.matches){yaw=to;pitch=tilt;}
   motion={kind:'spin',from:yaw,by:wrap(to-yaw),p:pitch,q:tilt,age:0,seconds,then};
   controls();
 }
 function destination(i) {
-  if(walking) return [[-100,-11],[-72,-14],[-110,-21],[-42,-19],[27,-20],[-18,-22],[154,-9]][i];
+  if(walking) return [[-99,-14],[-72,-14],[-110,-21],[-42,-19],[27,-20],[-18,-22],[-107,-23]][i];
   return [rooms[i].yaw,rooms[i].pitch];
 }
 function beginLook(){
   const i=currentRoom,[aim,tilt]=destination(i);
   if(!walking) loadImage(rooms[sequence[(sequence.indexOf(i)+1)%7]].file).catch(()=>{});
-  const turn=wrap(aim-yaw);
+  const turn=wrap(aim-23-yaw);
   const start=reduced.matches?aim:aim-23;
-  spin(start,tilt,Math.max(.4,Math.abs(turn-23)/61),()=>{
+  spin(start,tilt,Math.max(.4,Math.abs(turn)/61),()=>{
     spin(reduced.matches?aim:aim+25,tilt+2,5.8,()=>go(sequence[(sequence.indexOf(i)+1)%7],true));
   });
 }
@@ -460,12 +461,18 @@ function moveTo(p) {
 }
 function follow(m,dt) {
   const target=m.path[0],gap=distance(position,target);
-  const delta=wrap(heading(position,target)-yaw);
+  // Look ahead into the next leg without cutting the actual corner.
+  let bearing=heading(position,target);
+  if(m.path.length>1 && gap<.56) {
+    const next=heading(target,m.path[1]);
+    bearing+=wrap(next-bearing)*.48*ease(1-gap/.56);
+  }
+  const delta=wrap(bearing-yaw);
   if(gap>.002) {
     yaw+=clamp(delta,-dt*110,dt*110);
     pitch+=(-10-pitch)*Math.min(1,dt*4);
   }
-  const length=Math.abs(delta)>62 && gap>.002?0:Math.min(gap,dt*1.08);
+  const length=Math.abs(delta)>62 && gap>.002?0:Math.min(gap,dt*1.08*(1-.48*Math.min(1,Math.abs(delta)/62)));
   if(length>=gap) {moveTo(target);m.path.shift();}
   else if(length) moveTo(position.map((v,k)=>v+(target[k]-v)*length/gap));
   m.done+=length;

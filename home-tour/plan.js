@@ -196,13 +196,33 @@ function locate(x,z) {
   return floors.find(s=>x>=s.l && x<=s.r && z>=s.t && z<=s.b)?.id ?? -1;
 }
 function free(x,z) {
-  return locate(x,z)>=0 && !barriers.some(s=>x>s.l-.15 && x<s.r+.15 && z>s.t-.15 && z<s.b+.15);
+  return locate(x,z)>=0 && !barriers.some(s=>x>s.l-.1499999 && x<s.r+.1499999 && z>s.t-.1499999 && z<s.b+.1499999);
 }
 const distance = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const heading = (a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1])*180/Math.PI;
+// Intersect the full segment with each expanded obstacle, including short
+// grazes at a door jamb that can fall between samples on slower devices.
 function clearLine(a,b) {
-  const n=Math.ceil(distance(a,b)/.018);
-  for(let i=1;i<=n;i++) if(!free(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n)) return false;
+  if(!free(...b)) return false;
+  const [x,z]=a, dx=b[0]-x,dz=b[1]-z;
+  const pad=.15-1e-8;
+  for(const s of barriers){
+    let near=0, far=1;
+    if(!dx) {
+      if(x<=s.l-pad || x>=s.r+pad) continue;
+    } else {
+      const u=(s.l-pad-x)/dx, v=(s.r+pad-x)/dx;
+      near=Math.max(near,Math.min(u,v)); far=Math.min(far,Math.max(u,v));
+      if(near>=far) continue;
+    }
+    if(!dz) {
+      if(z<=s.t-pad || z>=s.b+pad) continue;
+    } else {
+      const u=(s.t-pad-z)/dz, v=(s.b+pad-z)/dz;
+      near=Math.max(near,Math.min(u,v)); far=Math.min(far,Math.max(u,v));
+    }
+    if(near<far) return false;
+  }
   return true;
 }
 // Search at 5 cm resolution, then remove all unnecessary corners along the route.

@@ -46,6 +46,12 @@ function apartmentMesh() {
   }
   for(const {l,r,t,b,y,h,kind} of shell) {
     if(kind==='glass' && t>13 && b<14) continue;
+    if(kind==='glass' && r-l>1){
+      // Model the rails separately so they parallax against the foliage.
+      const z=(t+b)/2+(t>5?-.055:.055);
+      box((l+r)/2,z,1.19,r-l,.048,.047,'frame');
+      for(let i=y+.13;i<1.17;i+=.14) box((l+r)/2,z,i,r-l,.015,.013,'frame');
+    }
     box((l+r)/2,(t+b)/2,(y+h)/2,r-l,b-t,h-y,kind);
   }
   // Living room
@@ -195,9 +201,15 @@ function createWalker(surface) {
         vec2 uv=vec2(M.y,-M.z)*.5+.5;
         if(abs(n.x)>.5) uv=vec2(M.z,-M.y)*.5+.5;
         if(n.z<0.) uv.x=1.-uv.x;
-        vec2 st=vec2(.833+.315*uv.x,.365+.276*uv.y);
-        vec3 sky=texture2D(leaves,vec2(fract(st.x),st.y)).rgb;
-        gl_FragColor=vec4(mix(vec3(.91,.94,.84),sky*.9+.17,garden),1.);return;
+        // Sample only the unobstructed trees in the original architectural atlas.
+        // The middle stile hides the boundary between the two window panes.
+        float right=step(.5,uv.x);
+        float u=fract(uv.x*2.);
+        float shift=abs(n.x)>.5?v.z:v.x*sign(n.z);
+        vec2 view=vec2(.5+.58*(u-.5)-.20*shift,.5+.56*(uv.y-.5)+.21*v.y);
+        vec2 st=vec2(mix(.659+.146*view.x,.832+.165*view.x,right),.012+.477*view.y);
+        vec3 sky=texture2D(leaves,st).rgb;
+        gl_FragColor=vec4(mix(vec3(.91,.94,.84),sky*vec3(.93,.9,.86)+vec3(.16,.15,.13),garden),1.);return;
       }
       if(mat==9.) {gl_FragColor=vec4(C,1.);return;}
       if(mat==1.||mat==3.||mat==10.){
@@ -214,7 +226,11 @@ function createWalker(surface) {
         vec2 t=abs(fract(p/.60)-.5);
         base*=.96+.07*noise(p*6.)-.14*smoothstep(.493,.5,max(t.x,t.y));
       }else if(mat==5.||mat==6.||mat==7.){
-        base*=.975+.05*noise(vec2(P.x+P.y,P.z)*105.)+.04*grain;
+        base*=.97+.05*noise(vec2(P.x+P.y,P.z)*105.)+.03*grain;
+        if(p.x<1.18 && p.y>6. && p.y<9.){
+          float cushion=exp(-13.*abs(P.y-.54))*.16+.115*exp(-14.*abs(P.x-.55));
+          base*=1.-cushion;
+        }
         base=mix(base,vec3(1.,.94,.86),.16*pow(1.-max(0.,dot(n,v)),3.));
       }else if(mat==8.){
         vec2 q=M.zy*.5+.5;
@@ -223,7 +239,7 @@ function createWalker(surface) {
       float day=windowLight(p,vec2(1.,9.68),vec2(1.5,1.9))+windowLight(p,vec2(3.2,0.),vec2(1.7,1.6))+
           windowLight(p,vec2(3.7,14.8),vec2(2.,2.5))+windowLight(p,vec2(.6,.8),vec2(.8,1.3));
       float ao=texture2D(shadows,(p+.5)/vec2(8.,16.)).r;
-      float bounce=.85+.115*n.y+.052*n.x+.035*n.z+.18*day;
+      float bounce=.84+.105*n.y+.047*n.x+.032*n.z+.155*day;
       bounce*=1.-.19*exp(-5.*P.y)-.11*exp(-6.*(2.65-P.y));
       bounce*=mix(ao,1.,smoothstep(0.,.65,P.y));
       if(P.y<.01) bounce*=1.16;
@@ -257,7 +273,7 @@ function createWalker(surface) {
   }
   texture('shadows',0,contactMap());
   texture('leaves',1,document.createElement('canvas'));
-  loadImage(rooms[6].file).then(image=>{
+  loadImage('balcony.jpg').then(image=>{
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
     gl.uniform1f(u('garden'),1); schedule();
   }).catch(()=>{});
