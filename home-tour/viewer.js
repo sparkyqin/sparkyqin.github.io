@@ -1,7 +1,7 @@
 'use strict';
 
 const rooms = [
-  { key: 'living', name: '客厅', file: 'living-continuous-v2.webp', projection: 'sphere', yaw: -78, pitch: -12, exits: [[1, 1.79], [2, 136]] },
+  { key: 'living', name: '客厅', file: 'living-continuous-v2.webp', projection: 'sphere', yaw: -96, pitch: -17, exits: [[1, 1.79], [2, 136]] },
   { key: 'dining', name: '餐厅', file: 'dining-continuous-v2.webp', projection: 'sphere', yaw: -68, pitch: -18, exits: [[0, -152.04], [3, 14.97], [4, -56.5], [5, 117.49]] },
   { key: 'master', name: '主卧', file: 'master-continuous-v2.webp', projection: 'sphere', yaw: -91, pitch: -24, exits: [[0, -12.52], [6, -178.2]] },
   { key: 'guest', name: '次卧', file: 'guest-continuous-v2.webp', projection: 'sphere', yaw: -45, pitch: -14, exits: [[1, 152.92]] },
@@ -25,7 +25,7 @@ let currentRoom = -1;
 let loadTicket = 0;
 let yaw = 0;
 let pitch = 0;
-let fieldOfView = 78;
+let fieldOfView = 90;
 let focalLength = 400;
 let pendingFrame = 0;
 let activeImage;
@@ -141,7 +141,7 @@ function createWebGLRenderer() {
 function createSoftwareRenderer() {
   const context = softwareCanvas.getContext('2d', { alpha: false });
   let pixels, imageWidth, imageHeight, spherical, frame, rayX, rayY, rayKey;
-  return {
+  return { software:true,
     setImage(image, isSpherical) {
       const sourceCanvas = document.createElement('canvas');
       imageWidth = sourceCanvas.width = image.naturalWidth;
@@ -152,7 +152,7 @@ function createSoftwareRenderer() {
       spherical = isSpherical;
     },
     draw(width, height) {
-      const scale = Math.min(1, (pointers.size ? 720 : 1100) / Math.max(width, height));
+      const scale = Math.min(1, (pointers.size || motion ? 620 : 1100) / Math.max(width, height));
       const pixelWidth = Math.round(width * scale);
       const pixelHeight = Math.round(height * scale);
       const key = `${pixelWidth}:${pixelHeight}:${fieldOfView}`;
@@ -230,140 +230,423 @@ if (!renderer) {
   renderer = createSoftwareRenderer();
 }
 
-function paint() {
-  pendingFrame = 0;
-  if (currentRoom < 0) return;
-  const width = stage.clientWidth, height = stage.clientHeight;
-  focalLength = Math.max(width, height) / 2 / Math.tan(radians(fieldOfView / 2));
-  renderer.draw(width, height);
-  for (const button of links.children) {
-    const heading = radians(Number(button.dataset.angle) - yaw);
-    const latitude = radians(-7);
-    const x = Math.sin(heading) * Math.cos(latitude), y = -Math.sin(latitude), z = -Math.cos(heading) * Math.cos(latitude);
-    const vertical = y * Math.cos(radians(pitch)) - z * Math.sin(radians(pitch));
-    const depth = y * Math.sin(radians(pitch)) + z * Math.cos(radians(pitch));
-    const left = width / 2 - focalLength * x / depth, top = height / 2 - focalLength * vertical / depth;
-    button.hidden = depth >= -.01 || left < 40 || left > width - 40 || top < 100 || top > height - 120;
-    button.style.left = left + 'px';
-    button.style.top = top + 'px';
-  }
+const $=s=>document.querySelector(s);
+const icons={
+  pano:'M2 5Q12 9 22 5V19Q12 15 2 19ZM8 12H16M13 9L16 12L13 15',
+  walk:'M14 4a1.6 1.6 0 1 0 0 .1M5 13L7 9L12 7L16 12L20 13M12 8L10 14L15 17L16 22M10 14L8 19L4 22',
+  help:'M22 12a10 10 0 1 1 0-.1M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14M12 17v.35',
+  eye:'M2 12Q12-3 22 12Q12 27 2 12ZM15.5 12a3.5 3.5 0 1 1 0-.1',
+  full:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',
+  expand:'M4 20L20 4M10 20H4V14M14 4H20V10',up:'M5 19L19 5M6 5H19V18',
+  left:'M15 5L8 12L15 19',right:'M9 5L16 12L9 19',play:'M6 4L20 12L6 20Z',
+  pause:'M6 4H9V20H6ZM15 4H18V20H15Z',reset:'M3 11a9 9 0 1 1 2 7M3 4V11H10M12 9V12L15 14',
+  close:'M6 6L18 18M6 18L18 6',door:'M4 14L12 6L20 14M7 18L12 13L17 18'
+};
+function icon(key) {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:'+(['play','pause'].includes(key)?'currentColor':'none')+'"><path d="'+icons[key]+'"/></svg>';
 }
-
-function schedule() {
-  if (!pendingFrame) pendingFrame = requestAnimationFrame(paint);
+document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
+const walkCanvas=$('#walk'), fade=$('#fade'), map=$('#map'), help=$('#instructions');
+const joystick=$('#joystick'), keys=new Set();
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const sequence=[0,1,4,3,5,2,6];
+const wrap=a=>((a+180)%360+360)%360-180;
+const ease=t=>t*t*(3-2*t);
+let walking=false, drawWalk, position=views[0].slice(), bob=0, travel=0;
+let motion=null, paused=false, auto=false, speed=1, lastTime=0, stick=[0,0];
+let tipTimer, transition, loading=false;
+function tip(msg,ms=3300){
+  clearTimeout(tipTimer);
+  $('#tip').textContent=msg;
+  $('#tip').classList.add('visible');
+  tipTimer=setTimeout(()=>$('#tip').classList.remove('visible'),ms);
 }
-
 function loadImage(file) {
-  if (imageCache.has(file)) return imageCache.get(file);
-  const request = new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = file + '?v=rooms-continuous5';
+  if(imageCache.has(file)) return imageCache.get(file);
+  const image=new Image();
+  const request=new Promise((resolve,reject)=>{
+    image.onload=()=>resolve(image);
+    image.onerror=reject;
+    image.src=file;
   });
-  imageCache.set(file, request);
-  request.catch(() => imageCache.delete(file));
+  imageCache.set(file,request);
+  request.catch(()=>imageCache.delete(file));
   return request;
 }
 
-async function enter(index, from = -1) {
-  const ticket = ++loadTicket;
-  const room = rooms[index];
-  statusBox.hidden = false;
-  statusBox.textContent = '正在打开' + room.name + '…';
-  stage.setAttribute('aria-busy', 'true');
-  try {
-    const image = await loadImage(room.file);
-    if (ticket !== loadTicket) return;
-    renderer.setImage(image, room.projection === 'sphere');
-    activeImage = image;
-    currentRoom = index;
-    const backDoor = room.exits.find(([target]) => target === from);
-    const balconyArrival = backDoor && (room.key === 'balcony' || rooms[from].key === 'balcony');
-    yaw = balconyArrival ? backDoor[1] + 180 : room.yaw;
-    pitch = balconyArrival ? -12 : room.pitch || 0;
-    fieldOfView = 78;
-    pointers.clear();
-    document.querySelector('h1').textContent = room.name;
-    links.replaceChildren();
-    for (const [target, angle] of room.exits) {
-      const button = document.createElement('button');
-      button.textContent = '↑ ' + rooms[target].name;
-      button.setAttribute('aria-label', '前往' + rooms[target].name);
-      button.dataset.angle = angle;
-      button.onclick = () => enter(target, index);
-      links.append(button);
-    }
-    [...navigation.children].forEach((button, i) => button.setAttribute('aria-current', String(index === i)));
-    statusBox.hidden = true;
-    stage.setAttribute('aria-busy', 'false');
-    paint();
-  } catch (error) {
-    if (ticket !== loadTicket) return;
-    statusBox.textContent = '图片加载失败，请点房间名称重试';
-    stage.setAttribute('aria-busy', 'false');
+// Both maps share the geometry used for collision and routing.
+const mini=$('#mini svg'), plan=$('#plan svg');
+const rect=(l,t,w,h,color,r=0,stroke='none')=>'<rect x="'+l+'" y="'+t+'" width="'+w+'" height="'+h+'" fill="'+color+'" rx="'+r+'" stroke="'+stroke+'" stroke-width=".024"/>';
+function buildMap(svg,small) {
+  let parts='<defs><pattern id="wood" width=".24" height="1.6" patternUnits="userSpaceOnUse"><rect width=".24" height="1.6" fill="#e3c39f" stroke="#d6b690" stroke-width=".015"/></pattern></defs>';
+  for(const s of floors) parts+='<g data-room="'+s.id+'">'+rect(s.l,s.t,s.r-s.l,s.b-s.t,small?'#fff3':s.kind==='tile'?'#ddd4c5':'url(#wood)')+'</g>';
+  if(!small) {
+    for(const [x,z,w,d] of furnishings) parts+=rect(x-w/2+.04,z-d/2+.08,w,d,'#59330e33',.06)+rect(x-w/2,z-d/2,w,d,'#f3ebde',.06,'#ae9270');
+    for(let i=0;i<3;i++) parts+=rect(.39,6.34+i*.76,.69,.74,'#e9d9c2',.1,'#b39a7a');
+    parts+=rect(.14,6.25,.24,2.46,'#d5c2a7',.08)+rect(1,3.92,1.2,.76,'#bf9164',.06);
+    for(const z of [10.72,11.43]) parts+=rect(2.19,z,.4,.64,'#fffaf4',.09,'#c6b9a7');
+    parts+=rect(3.38,10.64,.46,1.52,'#a6a888')+rect(2.09,.52,.74,.39,'#fffbf4',.08)+rect(1.88,1.66,1.14,.45,'#a6a888');
+    parts+=rect(1.14,1.04,.44,.48,'#6b655d',.04)+rect(1.15,2.41,.42,.44,'#b2aaa1',.06);
   }
+  for(const s of shell) if(s.kind==='plaster' && s.y===0) {
+    if(!small) parts+=rect(s.l+.035,s.t+.06,s.r-s.l,s.b-s.t,'#0003');
+    parts+=rect(s.l,s.t,s.r-s.l,s.b-s.t,small?'#fff':'#584939');
+  }
+  parts+='<g class="needle"><path fill="'+(small?'#ffc27d':'#537f68')+'" opacity=".63" d="M0 0L-1 -1.45Q0 -2 1 -1.45Z"/><circle r=".28" fill="'+(small?'#ffb467':'#4b6955')+'" stroke="white" stroke-width=".11"/></g>';
+  svg.innerHTML=parts;
 }
-
-rooms.forEach((room, index) => {
-  const button = document.createElement('button');
-  button.textContent = room.name;
-  button.onclick = () => enter(index);
+buildMap(mini,true);
+buildMap(plan,false);
+const labels=[[1.78,8.74],[2.68,4.18],[3.31,10.28],[3.12,1.78],[.77,1.94],[5.84,6.49],[3.48,14.37]];
+rooms.forEach(({name},i)=>{
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.style.left=(labels[i][0]+.5)/8*100+'%';
+  button.style.top=(labels[i][1]+.6)/16.1*100+'%';
+  button.onclick=()=>{map.close();go(i);};
   navigation.append(button);
 });
-
-stage.addEventListener('pointerdown', event => {
-  if (event.pointerType === 'mouse' && event.button !== 0) return;
-  stage.setPointerCapture(event.pointerId);
-  pointers.set(event.pointerId, [event.clientX, event.clientY]);
-});
-
-stage.addEventListener('pointermove', event => {
-  const previous = pointers.get(event.pointerId);
-  if (!previous) return;
-  if (pointers.size === 2) {
-    const other = [...pointers].find(([id]) => id !== event.pointerId)[1];
-    const before = Math.hypot(previous[0] - other[0], previous[1] - other[1]);
-    const after = Math.hypot(event.clientX - other[0], event.clientY - other[1]);
-    if (before > 5 && after > 5) fieldOfView = clamp(fieldOfView * before / after, 60, 90);
-  } else {
-    yaw -= (event.clientX - previous[0]) * 180 / Math.PI / focalLength;
-    pitch = clamp(pitch + (event.clientY - previous[1]) * 180 / Math.PI / focalLength, -70, 70);
+function updateRoom(i) {
+  currentRoom=i;
+  $('h1').textContent=rooms[i].name;
+  $('#area').textContent=areas[i].toFixed(1)+' m²';
+  for(const el of mini.querySelectorAll('[data-room]')) el.firstChild.setAttribute('fill',+el.dataset.room===i?'#f8ca83a6':'#ffffff26');
+  [...navigation.children].forEach((el,j)=>el.setAttribute('aria-current',i===j));
+  links.replaceChildren();
+  if(!walking) for(const [target,angle] of rooms[i].exits) {
+    const button=document.createElement('button');
+    button.innerHTML='<i>'+icon('door')+'</i>'+rooms[target].name;
+    button.setAttribute('aria-label','前往'+rooms[target].name);
+    button.dataset.angle=angle;
+    button.onclick=()=>go(target);
+    links.append(button);
   }
-  pointers.set(event.pointerId, [event.clientX, event.clientY]);
-  schedule();
-});
-
-for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-  stage.addEventListener(name, event => { pointers.delete(event.pointerId); schedule(); });
 }
-
-stage.addEventListener('wheel', event => {
-  event.preventDefault();
-  fieldOfView = clamp(fieldOfView + event.deltaY * .025, 60, 90);
-  schedule();
-}, { passive: false });
-
-window.addEventListener('keydown', event => {
-  if (document.querySelector('dialog').open || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (!event.key.startsWith('Arrow')) return;
-  event.preventDefault();
-  yaw += event.key === 'ArrowRight' ? 5 : event.key === 'ArrowLeft' ? -5 : 0;
-  pitch = clamp(pitch + (event.key === 'ArrowUp' ? 5 : event.key === 'ArrowDown' ? -5 : 0), -70, 70);
-  schedule();
-});
-
-canvas.addEventListener('webglcontextlost', event => {
-  event.preventDefault();
-  canvas.hidden = true;
-  softwareCanvas.hidden = false;
-  renderer = createSoftwareRenderer();
-  if (activeImage && currentRoom >= 0) {
-    renderer.setImage(activeImage, rooms[currentRoom].projection === 'sphere');
-    schedule();
+function paint(){
+  if(currentRoom<0) return;
+  const w=stage.clientWidth,h=stage.clientHeight;
+  if(!w || !h) return;
+  const angle=fieldOfView+(walking?6:0)+(w<h?6:0);
+  focalLength=Math.min(Math.max(w,h),1.55*Math.min(w,h))/2/Math.tan(radians(angle/2));
+  if(walking) drawWalk(w,h,position,bob);
+  else renderer.draw(w,h);
+  const transform='translate('+position.join(' ')+') rotate('+yaw+')';
+  mini.querySelector('.needle').setAttribute('transform',transform);
+  if(map.open) plan.querySelector('.needle').setAttribute('transform',transform);
+  for(const button of links.children) {
+    const theta=radians(Number(button.dataset.angle)-yaw), lat=radians(-17), tilt=radians(pitch);
+    const x=Math.sin(theta)*Math.cos(lat),y=-Math.sin(lat),z=-Math.cos(theta)*Math.cos(lat);
+    const depth=y*Math.sin(tilt)+z*Math.cos(tilt);
+    const left=w/2-focalLength*x/depth,top=h/2-focalLength*(y*Math.cos(tilt)-z*Math.sin(tilt))/depth;
+    button.hidden=depth>=-.01 || left<54 || left>w-54 || top<95 || top>h-112 ||
+      (w<720 && left<145 && top<220) || (w>=720 && left<245 && top>h-205) || auto;
+    button.style.left=left+'px';button.style.top=top+'px';
   }
+}
+function snapshot(){
+  transition?.cancel();
+  if(currentRoom<0 || reduced.matches) return;
+  paint();
+  const src=walking?walkCanvas:(canvas.hidden?softwareCanvas:canvas);
+  fade.width=src.width;fade.height=src.height;
+  fade.getContext('2d').drawImage(src,0,0);
+  fade.hidden=false;
+  transition=fade.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.085)'}],{duration:570,easing:'ease-out'});
+  transition.onfinish=()=>{fade.hidden=true;fade.width=1;};
+}
+function controls(){
+  const active=motion || loading && auto;
+  $('#play span').textContent=active?(paused?'继续漫游':'暂停漫游'):'自动漫游';
+  $('#play i').innerHTML=icon(active&&!paused?'pause':'play');
+  if(!active) $('#progress').style.transform='scaleX(0)';
+  schedule();
+}
+function stop(){
+  loadTicket++;loading=false;
+  motion=null;auto=false;paused=false;bob=0;
+  statusBox.hidden=currentRoom>=0;
+  stage.setAttribute('aria-busy','false');
+  controls();
+}
+function pause(){
+  if(motion || auto) {paused=true;controls();}
+  keys.clear();stick=[0,0];joystick.firstElementChild.style.transform='';
+}
+function spin(to,tilt,seconds,then){
+  motion={kind:'spin',from:yaw,by:wrap(to-yaw),p:pitch,q:tilt,age:0,seconds,then};
+  controls();
+}
+function destination(i) {
+  if(walking) return [[-100,-11],[-72,-14],[-110,-21],[-42,-19],[27,-20],[-18,-22],[154,-9]][i];
+  return [rooms[i].yaw,rooms[i].pitch];
+}
+function beginLook(){
+  const i=currentRoom,[aim,tilt]=destination(i);
+  if(!walking) loadImage(rooms[sequence[(sequence.indexOf(i)+1)%7]].file).catch(()=>{});
+  const turn=wrap(aim-yaw);
+  const start=reduced.matches?aim:aim-23;
+  spin(start,tilt,Math.max(.4,Math.abs(turn-23)/61),()=>{
+    spin(reduced.matches?aim:aim+25,tilt+2,5.8,()=>go(sequence[(sequence.indexOf(i)+1)%7],true));
+  });
+}
+function switchSurface(useWalk){
+  walking=useWalk;
+  canvas.hidden=walking || !!renderer.software;
+  softwareCanvas.hidden=walking || !renderer.software;
+  walkCanvas.hidden=!walking;
+  joystick.hidden=!walking;
+  document.body.classList.toggle('walking',walking);
+  $('#photo').setAttribute('aria-pressed',!walking);
+  $('#roam').setAttribute('aria-pressed',walking);
+}
+async function openPhoto(i,guided=false){
+  const ticket=++loadTicket, first=currentRoom<0;
+  loading=true;
+  stage.setAttribute('aria-busy','true');
+  statusBox.textContent='正在打开'+rooms[i].name+'…';
+  statusBox.onclick=()=>{stop();openPhoto(i);};
+  const timer=setTimeout(()=>{if(ticket===loadTicket)statusBox.hidden=false;},350);
+  try{
+    const image=await loadImage(rooms[i].file);
+    if(ticket!==loadTicket) return;
+    snapshot();
+    renderer.setImage(image,true);
+    activeImage=image;
+    switchSurface(false);
+    position=views[i].slice();
+    updateRoom(i);
+    yaw=rooms[i].yaw;pitch=rooms[i].pitch;fieldOfView=90;
+    statusBox.hidden=true;
+    if(guided){if(!reduced.matches)yaw-=23;beginLook();}
+    else if(first){
+      if(!reduced.matches) stage.animate([{transform:'scale(1.07)'},{transform:'scale(1)'}],{duration:1550,easing:'ease-out'});
+      tip('拖动环顾 · 点击箭头换房间 · 户型图选房',4200);
+    }
+    paint();
+  }catch(err){
+    if(ticket!==loadTicket) return;
+    stop();statusBox.hidden=false;statusBox.textContent='点击重试加载'+rooms[i].name;
+    console.error(err);
+  }finally{
+    clearTimeout(timer);
+    if(ticket===loadTicket){loading=false;stage.setAttribute('aria-busy','false');controls();}
+  }
+}
+function go(i,guided=false){
+  if(!guided) stop();
+  if(i===currentRoom && !walking && !guided){resetView();return;}
+  if(!walking){openPhoto(i,guided);return;}
+  const path=route(position,views[i]);
+  if(!path.length){stop();tip('请稍微移动后再试');return;}
+  const total=path.reduce((sum,p,k)=>sum+distance(p,k?path[k-1]:position),0);
+  motion={kind:'walk',path,total,done:0,goal:i};
+  controls();
+}
+function toggle(){
+  if(currentRoom<0) return;
+  if(motion || auto) {paused=!paused;controls();return;}
+  stop();auto=true;beginLook();
+}
+function step(dir){
+  const i=motion?.goal??currentRoom;
+  if(i>=0) go(sequence[(sequence.indexOf(i)+7+dir)%7]);
+}
+function moveTo(p) {
+  travel+=distance(position,p);
+  position=p;
+  bob=reduced.matches?0:Math.sin(travel*9)*.015;
+  const i=locate(...p);
+  if(i>=0 && i!==currentRoom) updateRoom(i);
+}
+function follow(m,dt) {
+  const target=m.path[0],gap=distance(position,target);
+  const delta=wrap(heading(position,target)-yaw);
+  if(gap>.002) {
+    yaw+=clamp(delta,-dt*110,dt*110);
+    pitch+=(-10-pitch)*Math.min(1,dt*4);
+  }
+  const length=Math.abs(delta)>62 && gap>.002?0:Math.min(gap,dt*1.08);
+  if(length>=gap) {moveTo(target);m.path.shift();}
+  else if(length) moveTo(position.map((v,k)=>v+(target[k]-v)*length/gap));
+  m.done+=length;
+  if(!m.path.length) {
+    bob=0;
+    const [aim,tilt]=destination(m.goal);
+    if(auto) beginLook();
+    else spin(aim,tilt,Math.max(.5,Math.abs(wrap(aim-yaw))/75),stop);
+  }
+  return m.done/(m.total||1);
+}
+function frame(time){
+  pendingFrame=0;
+  const dt=clamp((time-lastTime)/1000,0,.05);lastTime=time;
+  if(currentRoom<0) return;
+  if(motion && !paused) {
+    const m=motion;
+    let fraction;
+    if(m.kind==='walk') fraction=follow(m,dt*speed);
+    else {
+      m.age+=dt*speed;fraction=Math.min(1,m.age/m.seconds);
+      yaw=m.from+m.by*ease(fraction);
+      pitch=m.p+(m.q-m.p)*ease(fraction);
+      if(fraction===1) {motion=null;m.then();}
+    }
+    if(motion) $('#progress').style.transform='scaleX('+fraction+')';
+  }
+  if(keys.size || stick.some(Boolean)){
+    const key=k=>Number(keys.has(k));
+    yaw+=dt*78*(key('arrowright')-key('arrowleft'));
+    pitch=clamp(pitch+dt*55*(key('arrowup')-key('arrowdown')),-73,73);
+    if(walking){
+      const f=key('w')-key('s')-stick[1],s=key('d')-key('a')+stick[0];
+      const pace=dt*1.38/Math.max(1,Math.hypot(f,s)),a=radians(yaw);
+      const [x,z]=position,nx=x+pace*(f*Math.sin(a)+s*Math.cos(a)),nz=z+pace*(s*Math.sin(a)-f*Math.cos(a));
+      const cx=free(nx,z)?nx:x;
+      moveTo([cx,free(cx,nz)?nz:z]);
+    }
+  }
+  paint();
+  if(motion&&!paused || keys.size || stick.some(Boolean)) schedule();
+}
+function schedule(){
+  if(!pendingFrame)pendingFrame=requestAnimationFrame(frame);
+}
+function resetView(){
+  if(currentRoom<0) return;
+  stop();fieldOfView=90;
+  const [aim,tilt]=destination(currentRoom);
+  yaw=aim;pitch=tilt;schedule();
+}
+function startWalk(){
+  if(walking || currentRoom<0) return;
+  stop();
+  try {
+    drawWalk??=createWalker(walkCanvas);
+  } catch(error) {
+    console.warn(error);
+    tip('当前设备无法启用 WebGL，已保留全景漫游',5000);
+    return;
+  }
+  snapshot();
+  switchSurface(true);
+  updateRoom(currentRoom);
+  resetView();
+  tip('摇杆或 WASD 行走 · 拖动转向 · 户型图选目的地',4300);
+  paint();
+}
+function clean(value) {
+  document.body.classList.toggle('clean',value);
+  $('#show').hidden=!value;
+}
+function showMap(){
+  if(map.open){map.close();return;}
+  pause();
+  $('#plan').hidden=false;
+  $('#map img').hidden=true;
+  $('#original').textContent='查看原图';
+  $('#map p').textContent=walking?'选择目的地，自动步行前往':'选择房间进入全景';
+  $('#map p').hidden=false;map.showModal();schedule();
+}
+function fullscreen(){
+  if(document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(()=>tip('浏览器无法进入全屏'));
+}
+if(!document.fullscreenEnabled) $('#full').hidden=true;
+$('#home').onclick=()=>go(0);
+$('#roam').onclick=startWalk;
+$('#photo').onclick=()=>{if(walking){stop();openPhoto(currentRoom);}};
+$('#reset').onclick=resetView;
+$('#play').onclick=toggle;
+$('#next').onclick=()=>step(1);
+$('#prev').onclick=()=>step(-1);
+$('#speed').onclick=()=>{
+  speed=({1:1.5,1.5:2,2:.75,.75:1})[speed];
+  $('#speed').textContent=speed+'×';
+};
+$('#mini').onclick=$('#openPlan').onclick=showMap;
+$('#help').onclick=()=>{pause();help.showModal();};
+$('#focus').onclick=()=>clean(true);
+$('#show').onclick=()=>clean(false);
+$('#full').onclick=fullscreen;
+$('#original').onclick=()=>{
+  const original=$('#map img').hidden;
+  $('#map img').hidden=!original;
+  $('#plan').hidden=original;
+  $('#original').textContent=original?'返回选房':'查看原图';
+  $('#map p').hidden=original;
+};
+for(const dialog of [map,help]) {
+  dialog.querySelector('.close').onclick=()=>dialog.close();
+  dialog.onclick=e=>{if(e.target===dialog) {
+    const b=dialog.getBoundingClientRect();
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom) dialog.close();
+  }};
+}
+stage.onpointerdown=e=>{
+  if(e.button!==0 || currentRoom<0 || pointers.size>1) return;
+  stop();stage.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);
+};
+stage.onpointermove=e=>{
+  const p=pointers.get(e.pointerId); if(!p)return;
+  if(pointers.size===2){
+    const other=[...pointers].find(([id])=>id!==e.pointerId)[1];
+    const old=distance(p,other),now=distance([e.clientX,e.clientY],other);
+    if(now>4 && old>4)fieldOfView=clamp(fieldOfView*old/now,52,103);
+  }else{
+    yaw-=(e.clientX-p[0])*57.3/focalLength;
+    pitch=clamp(pitch+(e.clientY-p[1])*57.3/focalLength,-73,73);
+  }
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);schedule();
+};
+stage.onlostpointercapture=stage.onpointerup=stage.onpointercancel=e=>{pointers.delete(e.pointerId);schedule();};
+stage.addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(currentRoom<0) return;
+  stop();fieldOfView=clamp(fieldOfView+e.deltaY*.027,52,103);
+},{passive:false});
+joystick.onpointerdown=e=>{
+  if(!walking)return;
+  stop();joystick.setPointerCapture(e.pointerId);joystick.onpointermove(e);
+};
+joystick.onpointermove=e=>{
+  if(!joystick.hasPointerCapture(e.pointerId))return;
+  const r=joystick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+  const k=Math.max(30,Math.hypot(x,y));
+  stick=[x/k,y/k];
+  joystick.firstElementChild.style.transform='translate('+stick[0]*28+'px,'+stick[1]*28+'px)';
+  schedule();
+};
+joystick.onlostpointercapture=joystick.onpointercancel=joystick.onpointerup=()=>{
+  stick=[0,0];bob=0;joystick.firstElementChild.style.transform='';schedule();
+};
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey || e.altKey || e.metaKey || help.open) return;
+  const k=e.key.toLowerCase();
+  if(map.open && k!=='m')return;
+  if(k===' ' && e.target.matches('button:focus-visible') && e.target.id!=='play')return;
+  if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown'].includes(k)){
+    e.preventDefault();
+    if(k.length===1 && !walking){startWalk();if(!walking)return;}
+    if(!e.repeat){stop();keys.add(k);}
+    return;
+  }
+  const fn={' ':toggle,'m':showMap,'h':()=>clean($('#show').hidden),'r':resetView,
+    'f':document.fullscreenEnabled?fullscreen:null,'escape':()=>clean(false)}[k];
+  if(fn && !e.repeat){e.preventDefault();fn();}
 });
-
-document.querySelector('#home').onclick = () => enter(0);
-window.addEventListener('resize', schedule);
-enter(0);
+window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(!keys.size)bob=0;schedule();});
+window.addEventListener('blur',pause);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+window.addEventListener('resize',schedule);
+canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();
+  renderer=createSoftwareRenderer();
+  if(activeImage) renderer.setImage(activeImage,true);
+  if(!walking){switchSurface(false);schedule();}
+});
+walkCanvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();drawWalk=null;
+  if(walking) {stop();openPhoto(currentRoom);tip('3D 渲染中断，已切回全景');}
+});
+openPhoto(0);
