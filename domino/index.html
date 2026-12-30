@@ -1,0 +1,189 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>狐狐的多米诺森林</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation}
+body{margin:0;color:#194741;background:linear-gradient(#9ce1ed,#fff8cd 60%,#aadf9d) fixed;font: bold 15px system-ui,"PingFang SC",sans-serif}
+svg.scene{position:fixed;bottom:0;left:0;width:100%;height:100%;z-index:-1}
+button{font:inherit;color:inherit;cursor:pointer;border:none;border-radius:15px;background:#fffbed;box-shadow:0 3px #26594e33;padding:8px;transition:transform .12s}
+button:active{transform:translateY(2px)}button:disabled{opacity:.45;cursor:default}
+main{margin:auto;width:min(96%,490px);padding:10px 3px 30px}
+header,nav,.line,.actions,.talk,.row{display:flex;align-items:center;gap:7px}
+header{justify-content:space-between}h1{font-size:clamp(20px,5.6vw,28px);margin:0;font-weight:1000;letter-spacing:1px;text-shadow:0 2px white}
+header button{font-size:14px;border-radius:30px;padding:7px 12px}
+nav{margin:12px 0 6px}nav button,.actions button{flex:1}nav button{background:#ffffffac;font-size:14px}
+.on,.primary{background:#176557;color:white;box-shadow:0 3px #0a453e}
+.talk{gap:0;margin:4px auto;min-height:83px}.fox{width:23%;max-height:100px;transform-origin:bottom;animation:bob 4s infinite}
+@keyframes bob{50%{transform:rotate(-4deg)}}
+#tip{padding:10px 12px;font-size:14px;line-height:1.55;flex:1;background:#fffef5;border-radius:19px 19px 19px 4px;box-shadow:0 3px #3155471a}
+#panel{background:#fff9e9;padding:10px 12px 14px;border:3px solid #fffef6;border-radius:28px;box-shadow:0 5px #debf88,0 11px 20px #205a4226}
+.line{justify-content:space-between;font-size:14px;margin-bottom:8px}
+#target{color:#b4451d;font-size:17px}
+#board{position:relative;width:min(100%,36svh,330px);aspect-ratio:1;margin:auto;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);background:#216458;border-radius:19px;padding:5px;box-shadow:inset 0 4px #143e3966}
+#board button{padding:0;margin:2px;border-radius:10px;box-shadow:none;background:#34796d;color:#d3ede0;font-size:18px}
+#board .empty{background:#18544c;border:1px dashed #7abab0;color:#54988d}
+#board .ok{background:#c6f79d;color:#225737}
+#board .bad{background:#ffb291;color:#7c3018}
+#board .off{background:transparent;color:#8fc3ac;font-size:13px;opacity:1}
+#board .lit{outline:3px solid #ffba31;outline-offset:-3px}
+.tile{display:flex;align-items:stretch;overflow:hidden;box-shadow:inset 0 -4px #5e442d26!important;padding:0;aspect-ratio:2;border-radius:10px;color:#273d47!important;background:var(--paint)!important;font-size:clamp(18px,5vw,25px);font-weight:900}
+.tile span{flex:1;display:grid;place-items:center}
+.tile span+span{border-left:2px dashed #44321f42}
+#board .tile{aspect-ratio:auto;font-size:clamp(20px,3.4svh,30px)}
+.tile.vert{flex-direction:column}.tile.vert span+span{border-left:none;border-top:2px dashed #44321f42}
+.tile.sel{outline:3px solid #f07a28;outline-offset:1px;transform:translateY(-2px)}
+#board .hint{outline:3px solid #ffe07e;outline-offset:-3px;color:#ffe07e}
+#tray{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;min-height:40px;align-items:center}
+#tray.big{grid-template-columns:repeat(5,1fr)}
+#tray .tile{width:100%}
+.row{margin:8px 0;justify-content:space-between;font-size:13px}
+.row button{background:#f4e7cd;box-shadow:none;padding:6px 11px}
+.actions{margin-top:12px;font-size:14px}.actions button{padding:10px 3px}
+.gold{background:#ffc751;color:#663809;box-shadow:0 3px #d88d28}
+footer{text-align:center;padding-top:13px;font-size:13px}footer button{margin:3px;padding:7px 14px}
+dialog{width:min(90%,390px);border:0;border-radius:25px;padding:22px;color:inherit;background:#fffcf0;text-align:center}dialog::backdrop{background:#103e3bb0}dialog p{text-align:left;line-height:1.7}dialog button{margin:5px;padding:11px 15px}h2{margin:6px auto 12px}small{font-size:13px}#stars{color:#844507;background:#ffdc81}
+@media(max-height:730px){main{padding-top:4px}.fox{max-height:68px}.talk{min-height:65px}#tip{font-size:13px;padding:6px 10px}nav{margin:7px 0 2px}#panel{padding:6px 9px 10px}.actions{margin-top:7px}footer{padding-top:6px}}
+@media(min-width:850px) and (min-height:650px){main{width:780px}#panel{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;padding:20px;grid-template-rows:auto auto 1fr auto}.line{grid-column:1/3}#board{grid-row:2/5;width:100%;max-width:356px}.fox{width:110px}#tip{font-size:17px}#tray{align-content:center}#tray.big{grid-template-columns:repeat(4,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<svg class="scene" viewBox="0 0 1200 850" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+<defs><g id="tree"><path stroke="#775542" stroke-width="13" d="M0 0V-110"/><path fill="#267665" d="M0-220Q-105-90-49-105Q-135-13 0-25Q135-13 49-105Q105-90 0-220"/><path fill="#419a76" d="M0-220Q-105-90-49-105Q-135-13 0-25Z"/><path fill="#66b982" d="M0-240Q-108-100 0-124Q108-100 0-240"/></g>
+<g id="cloud" fill="#fffef5"><ellipse rx="94" ry="20"/><circle cx="-24" cy="-25" r="41"/><circle cx="27" cy="-18" r="29"/></g>
+<g id="flower"><circle fill="none" stroke="#fffbed" stroke-width="13" stroke-dasharray="8 3.3" r="9"/><circle fill="#ffba28" r="6"/></g></defs>
+<circle cx="953" cy="141" r="93" fill="#fff5ba"/><use href="#cloud" x="166" y="143"/><use href="#cloud" x="1037" y="205"/>
+<path fill="#98d6b6" d="M0 350Q135 225 382 445T937 380Q1070 256 1200 315V850H0"/>
+<path fill="#65b89a" d="M0 421Q358 325 900 579L1200 384V850H0"/>
+<use href="#tree" x="125" y="560"/><use href="#tree" x="1078" y="530"/>
+<path fill="#a9d978" d="M0 513Q510 713 1200 480V850H0"/>
+<use href="#tree" transform="translate(0 694) scale(1.6)"/><use href="#tree" transform="translate(1190 715) scale(1.4)"/>
+<path fill="#7ec685" d="M0 630Q330 743 710 723T1200 663V850H0"/>
+<use href="#flower" x="150" y="728"/><use href="#flower" x="194" y="767"/><use href="#flower" x="1018" y="751"/><use href="#flower" x="1078" y="683"/>
+</svg>
+<main><header><h1>狐狐的多米诺森林</h1><button id="stars" onclick="map()">★ 0</button><button onclick="help()">玩法</button></header>
+<nav id="tabs"></nav>
+<div class="talk"><svg class="fox" viewBox="0 0 110 105" aria-label="小狐狸"><g stroke="#8f431f" stroke-width="3" stroke-linejoin="round"><path fill="#ef8034" d="M29 100Q26 65 55 65T81 100Z"/><path fill="#218c79" d="M29 71L79 69L80 84L63 86L77 99L59 102L49 86L30 84Z"/><path fill="#ff9140" d="M14 44Q5 15 12 5Q20 3 39 23Q54 18 71 23Q88 3 98 5Q103 20 96 44L104 55Q57 107 6 55Z"/></g><path fill="#ffcfad" d="M17 34L15 13L32 26M78 26L94 13L92 34"/><path fill="#fffae6" d="M9 55Q28 41 55 61Q82 41 101 55Q56 103 9 55"/><g fill="#452d26"><ellipse cx="33" cy="46" rx="4" ry="6"/><ellipse cx="77" cy="46" rx="4" ry="6"/><path d="M48 57Q55 53 62 57Q55 70 48 57"/></g><path stroke="#582e24" fill="none" stroke-width="2" d="M46 65Q51 71 55 64Q59 71 64 65"/><path stroke="#ffa095" stroke-width="5" stroke-linecap="round" d="M23 57h7M80 57h7"/></svg>
+<div id="tip" aria-live="polite"></div></div>
+<section id="panel"><div class="line"><span id="level"></span><span id="target"></span><span id="clock"></span></div>
+<div id="board"></div>
+<div class="row"><span id="count"></span><button onclick="rotate()">⟳ 转方向</button><button onclick="flip()">⇄ 掉头</button></div>
+<div id="tray"></div>
+<div class="actions"><button onclick="undo()">↶ 撤回</button><button onclick="reset()">重摆</button><button class="gold" onclick="hint()">找线索</button><button class="primary" onclick="check()">检查</button></div>
+</section>
+<footer><button onclick="map()">冒险地图</button><button onclick="pkMenu()">⏱ 学校 PK 赛</button><button onclick="speak()">听狐狐读</button></footer></main>
+<dialog id="modal"></dialog>
+<script>
+const $=id=>document.getElementById(id),deck='72 11 22 03 20 77 66 00 18 44 01 55 32 45 33 99 88 34 60 42'.split(' ')
+const colors=['#ffd17f','#9ce4d5','#ffa993','#bad9ff','#d8c0fe','#b9e891']
+const stages=[
+['找朋友',14,'0077116622553344',[0,2,4,6],'第一排有两个 0。哪张牌加起来是 14？点它，再点第一排的空格。'],
+['凑十八',18,'0099118822773366',[0,2],'两个 1 是 2，离 18 还差多少？试着给每一排找朋友。'],
+['自己凑',16,'0088117722663355',[],'先找两个加起来是 8 的数。每个数用两次，加起来就是 16。'],
+['左右换位',14,'0077661155223344',[0,1,2,3,4,5,6,7],'横排都对了！点第二排的 1，再点同排的 6，看看竖排变成了多少。'],
+['看竖排',16,'0088771166223355',[0,1,2,3,4,5],'看看最左边，0＋7＋6 还差几才到 16？找到它，放在左下角。'],
+['森林小桥',18,'0099881177223366',[],'先让每排凑成 18。哪列太大，就把这一列里的一张大牌和同排的小牌交换。'],
+['斜线侦探',7,'0034241030222311',[0,1,2,3,4,5,6,7],'两条斜线都是 5！试试交换前两整排。先换左边两张，再换右边两张。'],
+['倒转魔法',8,'0044241130323401',[0,1,2,3,4,5],'点底下的数字看每列差几。牌的前后顺序不合适？选中它，点「掉头」。'],
+['星光树屋',10,'2233433044020145',[],'先找两张合起来是 10 的牌。再看竖排，最后检查两条斜线。遇到困难就找线索。']
+]
+const names=['横排','横竖','横竖斜'],lines=[[0,1,2,3],[4,5,6,7],[8,9,10,11],[12,13,14,15],[0,4,8,12],[1,5,9,13],[2,6,10,14],[3,7,11,15],[0,5,10,15],[3,6,9,12]]
+let idx=0,mode=0,goal,answer,pool,placed,sel,historyList,focusLine,guide,pk=false,ends=0,score=0,seen=[],done=[],best=[0,0,0],won=false
+try{[done,best]=JSON.parse(localStorage.foxdomino2)||[done,best]}catch{}
+function save(){try{localStorage.foxdomino2=JSON.stringify([done,best])}catch{}}
+const rev=s=>s[1]+s[0],idOf=s=>deck.findIndex(t=>t===s||t===rev(s)),coords=t=>[t.p,t.p+(t.v?4:1)],at=p=>placed.find(t=>coords(t).includes(p)),val=p=>{let t=at(p);return t?+t.s[coords(t).indexOf(p)]:null}
+const group=()=>mode===0?[0,1,2,3]:mode===1?[0,1,2,3,4,5,6,7]:lines.map((_,i)=>i)
+const sum=i=>lines[i].reduce((a,p)=>a+val(p),0),full=i=>lines[i].every(p=>val(p)!=null)
+const label=i=>i<4?'第'+(i+1)+'排':i<8?'第'+(i-3)+'列':i===8?'左上到右下 ↘':'右上到左下 ↙'
+function say(s){$('tip').textContent=s}
+function speak(){if(!window.speechSynthesis)return say('这个浏览器没有朗读功能。');speechSynthesis.cancel();let u=new SpeechSynthesisUtterance($('tip').textContent);u.lang='zh-CN';u.rate=.87;speechSynthesis.speak(u)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function start(n){$('modal').close();pk=false;idx=n;mode=Math.floor(n/3);goal=stages[n][1];answer=stages[n][2].match(/../g).map((s,i)=>({s,id:idOf(s),p:i*2,v:false}));pool=shuffle(answer.map(t=>t.id));reset()}
+function clearState(){sel=null;focusLine=-1;historyList=[];guide=null;won=false}
+function reset(){clearState();placed=[];if(!pk){placed=stages[idx][3].map(i=>({...answer[i]}));if(idx===3)swap(placed[2],placed[3]);if(idx===6){swap(placed[0],placed[2]);swap(placed[1],placed[3])}say(stages[idx][4])}else say('从 20 张里选 8 张，自己决定凑几。每局要换一组牌或换个摆法。');render()}
+function swap(a,b){[a.p,b.p]=[b.p,a.p]}
+function tile(t,board=false){let c=board?'grid-area:'+(1+Math.floor(t.p/4))+'/'+(t.p%4+1)+'/span '+(t.v?2:1)+'/span '+(t.v?1:2):''
+let active=sel?.id===t.id,s=active&&!board?sel.s:t.s
+let digit=j=>'<span style="'+(board&&lines[focusLine]?.includes(coords(t)[j])?'background:#ffed86;border-radius:50%':'')+'">'+s[j]+'</span>';return '<button class="tile '+(active?'sel ':'')+(board&&t.v?'vert ':'')+(board&&lines[focusLine]?.some(p=>coords(t).includes(p))?'lit':'')+'" style="--paint:'+colors[t.id%6]+';'+c+'" onclick="pick('+t.id+')" aria-label="骨牌 '+s[0]+' 和 '+s[1]+'">'+digit(0)+digit(1)+'</button>'}
+function target(){if(verticalWin())return sum(4);let k=group().find(full);return pk?(k==null?null:sum(k)):goal}
+function render(){
+$('stars').textContent='★ '+done.reduce((a,n)=>a+1+Math.floor(n/3),0)
+$('tabs').innerHTML=names.map((s,i)=>'<button class="'+(mode===i?'on':'')+'" onclick="go('+i+')">'+['①','②','③'][i]+' '+s+'</button>').join('')
+$('level').textContent=pk?'PK · '+score+' 星':(idx+1)+'/9 '+stages[idx][0]
+let g=target();$('target').textContent=g==null?'自由凑数':'凑成 '+g
+if(!pk)$('clock').textContent=done.includes(idx)?'已通关':('★'.repeat(mode+1))
+let b=placed.map(t=>tile(t,true)).join('')
+for(let p=0;p<16;p++)if(!at(p))b+='<button aria-label="第'+(1+(p>>2))+'排第'+(p%4+1)+'格" class="empty '+(guide!=null&&[guide,guide+1].includes(p)?'hint':'')+'" style="grid-area:'+(1+(p>>2))+'/'+(p%4+1)+'" onclick="put('+p+')">＋</button>'
+function meter(i,r,c){let off=verticalWin()?i<4:!group().includes(i);return '<button style="grid-area:'+r+'/'+c+'" class="'+(off?'off':full(i)?sum(i)===g?'ok':'bad':'')+'" '+(off?'disabled':'onclick="inspect('+i+')"')+' aria-label="'+label(i)+'">'+(off?'·':sum(i))+'</button>'}
+for(let i=0;i<4;i++)b+=meter(i,i+1,5)+meter(i+4,5,i+1)
+b+='<button style="grid-area:5/5" onclick="help()">Σ</button>'
+$('board').innerHTML=b
+let left=pool.filter(id=>!placed.some(t=>t.id===id))
+$('count').textContent=sel?(sel.v?'竖放 ↓ ':'横放 → ')+sel.s.split('').join(' '):'已摆 '+placed.length+'/8'
+$('tray').className=pk?'big':''
+$('tray').innerHTML=left.map(id=>tile({id,s:deck[id]})).join('')||'<small style="grid-column:1/-1;text-align:center">点牌再点另一张可交换，连点两次可收回</small>'
+if(mode===2)$('tray').insertAdjacentHTML('beforeend','<div style="grid-column:1/-1;display:flex;gap:8px;justify-content:center">'+[8,9].map(i=>'<button onclick="inspect('+i+')" style="padding:5px 14px;background:'+(full(i)?sum(i)===g?'#c6f79d':'#ffb291':'#ffedc5')+'">'+(i===8?'↘':'↙')+' 斜线 '+sum(i)+'</button>').join('')+'</div>')
+}
+function inspect(i){let s=lines[i].map(p=>val(p)??'□').join('＋'),g=target(),d=g-sum(i);focusLine=i;say(label(i)+'，'+s+'。已有 '+sum(i)+(g==null?'，先填满一排。':d>0?'，还差 '+d+'。':d<0?'，多了 '+(-d)+'。':full(i)?'，刚刚好！':'，剩下的格子只能放 0。'));render()}
+function record(){won=false;historyList.push(JSON.stringify(placed))}
+function undo(){won=false;if(!historyList.length)return say('还没有可以撤回的步骤。');placed=JSON.parse(historyList.pop());sel=null;guide=null;focusLine=-1;say('退回一步，再试一次！');render()}
+function fits(t){return t.p>=0&&t.p<16&&(t.v?t.p<12:t.p%4!==3)&&coords(t).every(p=>!at(p)||at(p).id===t.id)}
+function pick(id){
+let a=placed.find(t=>t.id===id),b=placed.find(t=>t.id===sel?.id)
+focusLine=-1;guide=null
+if(sel?.id===id){if(a){record();placed.splice(placed.indexOf(a),1)}sel=null;say('换个想法试试。');render();return}
+if(a&&b){if(a.v!==b.v)return say('横牌和竖牌不能直接交换，先把一张收回吧。');record();swap(a,b);return changed(a.p)}
+sel=a?{...a}:{id,s:deck[id],v:false}
+say(a?'点另一张交换，点空格移动，再点自己收回。':sel.s[0]+'＋'+sel.s[1]+'＝'+(+sel.s[0]+ +sel.s[1])+'。点空格放牌，也可以转方向或掉头。');render()}
+function put(p){if(!sel)return say('先点一张骨牌，再点要放的空格。')
+let t={...sel,p};if(!fits(t)){t.p-=t.v?4:1;if(!fits(t))return say('这张牌需要两个相邻的空格，换个位置或转方向吧。')}
+record();placed=placed.filter(a=>a.id!==t.id);placed.push(t);changed(t.p)}
+function rotate(){modify(true)}
+function flip(){modify(false)}
+function modify(turn){if(!sel)return say('先点一张牌，再试这个按钮。')
+let t={...sel};if(turn)t.v=!t.v;else t.s=rev(t.s)
+if(t.p!=null){if(!fits(t))return say('这里转不开啦，先收回这张牌再转方向。');record();Object.assign(at(t.p),t)}
+sel=t;say((t.v?'竖着放，从上往下':'横着放，从左往右')+'是 '+t.s[0]+'、'+t.s[1]+'。');render();if(valid())check()}
+function verticalWin(){return pk&&mode===0&&placed.length===8&&[5,6,7].every(i=>sum(i)===sum(4))}
+function valid(){return verticalWin()||placed.length===8&&group().every(i=>sum(i)===target())}
+function changed(p){sel=null;focusLine=-1;guide=null;render();if(valid())return check()
+let i=p>>2
+if(placed.length===8)return check()
+if(full(i))inspect(i);else if(target()!=null)say('第'+(i+1)+'排已有 '+sum(i)+'。想一想，要凑成 '+target()+'，还要放几？');else say('先摆满一排，看看能凑成几。')}
+function hint(){if(valid())return check();
+if(pk){let i=group().find(i=>full(i)&&sum(i)!==target())??group().find(i=>!full(i))??0;return inspect(i)}
+let t=answer.find(t=>!placed.some(a=>a.p===t.p&&!a.v&&a.s===t.s));if(!t)return check()
+let a=placed.find(a=>a.id===t.id),b=at(t.p)||at(t.p+1)
+if(a&&a.s!==t.s){sel={...a};say('试试把选中的牌掉头，让 '+t.s[0]+' 在前面。')}
+else if(a&&a.v||b&&b.v){let x=a?.v?a:b;sel={...x};say('狐狐示范横放法。再点选中的竖牌，把它收回。')}
+else if(b&&(!a||b.p!==t.p)){sel={...b};say('再点高亮的牌收回，给 '+t.s[0]+' 和 '+t.s[1]+' 腾个位置。')}
+else if(a&&b){sel={...a};say('把选中的牌和第'+(1+(t.p>>2))+'排'+(t.p%4?'右':'左')+'边的牌交换。看看哪些和变了？')}
+else{sel={...t};if(!a)delete sel.p;guide=t.p;say('一种摆法：点金框放入 '+t.s[0]+' 和 '+t.s[1]+'。这一排的另两个数要凑成 '+(goal-t.s[0]-t.s[1])+'。')}
+render()}
+function popup(title,body){let m=$('modal');m.innerHTML='<h2>'+title+'</h2>'+body+'<br><button onclick="this.closest(\'dialog\').close()">回到棋盘</button>';if(!m.open)m.showModal()}
+const quizzes=[
+['两个 2 一共是 4，凑 14 还差几？',[8,10,12],10,'用目标数减去已经有的数。14 减 4 得 10。'],
+['凑 18，放好两个 3 后还差几？',[12,14,16],12,'先算 3 加 3，再用 18 减 6。'],
+['两个 5 和两个几能凑 16？',[2,4,3],3,'16 减 10 剩 6，把 6 平分成两份。'],
+['同一排左右两张牌交换，这一排的和会变吗？',['会','不会'],'不会','四个数字都还在这一排，竖列里的数字却换了。'],
+['一列里有 0、7、6，要凑 16，最后填几？',[3,4,5],3,'先加已有的三个数，再算差几。'],
+['左列多了 2，右列少了 2，把左边的 7 换成几？',[9,6,5],5,'用小 2 的数替换 7，左列就少了 2。'],
+['交换两整排，哪条线的和可能改变？',['每一列','斜线'],'斜线','每列的数字只是换了顺序，斜线可能换了数字。'],
+['把横牌 3、4 掉头，左边那一列会怎样？',['多 1','少 1','不变'],'多 1','左边原来是 3，现在变成了 4。'],
+['横排和竖列都对了，还要查几条长斜线？',[1,2,4],2,'从两个上角出发，分别走到对面的下角。']]
+function check(){if(won)return quiz()
+if(!valid()){let i=group().find(i=>full(i)&&sum(i)!==target())??group().find(i=>!full(i));return inspect(i)}
+if(pk){if(Date.now()>=ends)return finish()
+let key=placed.slice().sort((a,b)=>a.p-b.p).map(t=>t.p+(t.v?'v':'h')+t.s).join(',')
+if(seen.includes(key))return say('这一局已经得过星啦，换一种摆法吧！')
+seen.push(key);score+=mode+1;best[mode]=Math.max(score,best[mode]);save();render();popup('★ +'+(mode+1)+' 星','每条线都是 '+target()+'！已完成 '+seen.length+' 局。<p>计时继续，准备好就开始下一局。</p><button class="primary" onclick="$(\'modal\').close();reset()">下一局</button>');return}
+won=true;quiz()}
+function quiz(){let q=quizzes[idx];popup('拼对了！再答一道题','<p>'+q[0]+'</p>'+q[1].map((v,i)=>'<button class="gold" onclick="grade('+i+')">'+v+'</button>').join('')+'<p id="why"></p>')}
+function grade(i){let q=quizzes[idx];if(q[1][i]!==q[2]){$('why').textContent=q[3]+' 再选一次吧！';return}
+if(!done.includes(idx))done.push(idx);save();render()
+popup('🌟 点亮第 '+(idx+1)+' 关','<p>'+q[3]+'</p><button class="primary" onclick="'+(idx<8?'start('+(idx+1)+')':'pkMenu()')+'">'+(idx<8?'去下一关 →':'挑战学校 PK 赛')+'</button>')}
+function map(){popup('森林冒险地图',names.map((s,i)=>'<div>'+s+' '+[0,1,2].map(j=>{let n=i*3+j;return '<button onclick="start('+n+')">'+(done.includes(n)?'★ ':'')+(n+1)+'</button>'}).join('')+'</div>').join('')+'<p>答对技巧题点亮关卡，最多 18 星。选关会重新摆牌。</p>')}
+function go(i){start([i*3,i*3+1,i*3+2].find(n=>!done.includes(n))??i*3)}
+function help(){popup('一起摆骨牌','<p>每张牌占两格，不能拆开。选一张牌，点空格放下。点两张已放好的同方向牌交换，连点一张收回。</p><p>「转方向」切换横竖，「掉头」交换两个数。点棋盘边上的数字看算式。绿色表示刚好，橙色表示要调整。</p><p>第一关让每一横排的和一样。第二关还要每一竖列相等。第三关再加两条对角线。PK 第一关也接受四个竖列的和相等。</p><p>练习关备好 8 张牌。PK 赛从 20 张中选 8 张，第一条完整横排的和作参考。开菜单时计时继续。</p>')}
+function pkMenu(){popup('学校 PK 赛','<p>从 20 张里选 8 张。每完成一局，按难度得 1、2、3 星。选好难度就开始计时！</p>'+names.map((s,i)=>'<button onclick="race('+i+')">'+s+' · '+(i?10:8)+' 分钟 · 最高 '+best[i]+' 星</button><br>').join(''))}
+function race(i){$('modal').close();pk=true;mode=i;score=0;seen=[];pool=deck.map((_,i)=>i);ends=Date.now()+(i?600000:480000);reset();tick()}
+function tick(){if(!pk)return;let t=Math.ceil((ends-Date.now())/1000);if(t<=0)return finish();$('clock').textContent=Math.floor(t/60)+'分'+String(t%60).padStart(2,'0')+'秒'}
+function finish(){let s=score,n=seen.length,m=mode;start(m*3);popup('时间到！获得 '+s+' 星','<p>完成 '+n+' 局。个人最好成绩是 '+best[m]+' 星。</p><button onclick="race('+m+')">再来一次</button>')}
+setInterval(tick,300);start(stages.findIndex((_,i)=>!done.includes(i))<0?0:stages.findIndex((_,i)=>!done.includes(i)))
+</script></html>
